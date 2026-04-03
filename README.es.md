@@ -1,112 +1,177 @@
-# Plantilla de Proyecto de Ciencia de Datos
+# KNN Wine Quality Classification
 
-Esta plantilla está diseñada para impulsar proyectos de ciencia de datos proporcionando una configuración básica para conexiones de base de datos, procesamiento de datos, y desarrollo de modelos de aprendizaje automático. Incluye una organización estructurada de carpetas para tus conjuntos de datos y un conjunto de paquetes de Python predefinidos necesarios para la mayoría de las tareas de ciencia de datos.
+Proyecto de clasificación supervisada con **K-Nearest Neighbors (KNN)** para predecir la calidad de vinos tintos a partir de variables químicas.
 
-## Estructura
+## Objetivo
 
-El proyecto está organizado de la siguiente manera:
+Construir un modelo capaz de clasificar la calidad del vino en tres categorías:
 
-- **`src/app.py`** → Script principal de Python donde correrá tu proyecto.
-- **`src/explore.ipynb`** → Notebook para exploración y pruebas. Una vez finalizada la exploración, migra el código limpio a `app.py`.
-- **`src/utils.py`** → Funciones auxiliares, como conexión a bases de datos.
-- **`requirements.txt`** → Lista de paquetes de Python necesarios.
-- **`models/`** → Contendrá tus clases de modelos SQLAlchemy.
-- **`data/`** → Almacena los datasets en diferentes etapas:
-  - **`data/raw/`** → Datos sin procesar.
-  - **`data/interim/`** → Datos transformados temporalmente.
-  - **`data/processed/`** → Datos listos para análisis.
+- `0` → baja calidad
+- `1` → calidad media
+- `2` → alta calidad
 
+El proyecto sigue una lógica de trabajo tipo bootcamp:
 
-## ⚡ Configuración Inicial en Codespaces (Recomendado)
+- carga y revisión del dataset
+- limpieza mínima
+- definición de la variable objetivo
+- train/test split
+- escalado
+- entrenamiento de KNN
+- evaluación
+- optimización de `k`
+- selección del modelo final
+- guardado del pipeline
+- función de predicción
 
-No es necesario realizar ninguna configuración manual, ya que **Codespaces se configura automáticamente** con los archivos predefinidos que ha creado la academia para ti. Simplemente sigue estos pasos:
+## Dataset
 
-1. **Espera a que el entorno se configure automáticamente**.
-   - Todos los paquetes necesarios y la base de datos se instalarán por sí mismos.
-   - El `username` y `db_name` creados automáticamente están en el archivo **`.env`** en la raíz del proyecto.
-2. **Una vez que Codespaces esté listo, puedes comenzar a trabajar inmediatamente**.
+Se utilizó el dataset de vino tinto del repositorio de 4Geeks basado en Wine Quality Data Set (UCI).
 
+Variables predictoras:
 
-## 💻 Configuración en Local (Solo si no puedes usar Codespaces)
+- fixed acidity
+- volatile acidity
+- citric acid
+- residual sugar
+- chlorides
+- free sulfur dioxide
+- total sulfur dioxide
+- density
+- pH
+- sulphates
+- alcohol
 
-**Prerrequisitos**
+Variable original:
 
-Asegúrate de tener Python 3.11+ instalado en tu máquina. También necesitarás pip para instalar los paquetes de Python.
+- `quality`
 
-**Instalación**
+Para este proyecto, `quality` se transformó en una variable categórica de 3 clases para reducir la fragmentación de categorías con muy pocos ejemplos.
 
-Clona el repositorio del proyecto en tu máquina local.
+## Preparación de datos
 
-Navega hasta el directorio del proyecto e instala los paquetes de Python requeridos:
+Durante la revisión inicial se observó que:
+
+- el dataset no tenía valores nulos;
+- todas las variables predictoras eran numéricas;
+- existían duplicados exactos;
+- la variable objetivo original estaba desbalanceada.
+
+### Limpieza aplicada
+
+Se eliminaron `240` filas duplicadas exactas.
+
+- Filas iniciales: `1599`
+- Filas finales: `1359`
+
+### Nueva variable objetivo
+
+Se agruparon las clases originales de esta forma:
+
+- `quality <= 4` → `0`
+- `quality in [5, 6]` → `1`
+- `quality >= 7` → `2`
+
+Distribución final:
+
+- clase `0`: `63` observaciones
+- clase `1`: `1112` observaciones
+- clase `2`: `184` observaciones
+
+Esto permitió simplificar el problema, aunque el dataset siguió estando claramente desbalanceado.
+
+## Por qué usar KNN
+
+KNN es un modelo razonable para este problema porque:
+
+- trabaja bien con variables numéricas;
+- no requiere asumir una relación lineal entre variables;
+- permite construir una baseline clara y fácil de interpretar.
+
+Como KNN depende de distancias entre observaciones, fue necesario **escalar las variables** antes del entrenamiento.
+
+## Metodología
+
+1. Carga del dataset
+2. Revisión de estructura, tipos y distribución de la variable objetivo
+3. Eliminación de duplicados
+4. Creación de `quality_label`
+5. Separación entre `X` e `y`
+6. Train/test split con `stratify`
+7. Escalado con `StandardScaler`
+8. Entrenamiento de un modelo base con `k=5`
+9. Evaluación con:
+   - `accuracy_score`
+   - `confusion_matrix`
+   - `classification_report`
+10. Búsqueda de mejores valores de `k` entre 1 y 20
+11. Reentrenamiento del modelo final
+12. Guardado de modelo, scaler y columnas
+13. Creación de una función `predict_wine_quality()`
+
+## Resultados
+
+### Modelo base (`k=5`)
+
+- Accuracy: `0.8199`
+
+El modelo base funcionó razonablemente bien en la clase mayoritaria, pero mostró dificultades claras para detectar la clase `0` y un rendimiento moderado en la clase `2`.
+
+### Optimización de `k`
+
+Se probaron valores de `k` entre 1 y 20.
+
+Resultados destacados:
+
+- mejor `accuracy`: `k=19` → `0.8529`
+- mejor `macro_f1`: `k=1` → `0.5576`
+
+Se eligió `k=19` como modelo final porque ofrecía el mejor rendimiento global en test y se situaba en una zona más estable de la curva que los valores muy bajos de `k`.
+
+### Modelo final (`k=19`)
+
+- Accuracy final: `0.8529`
+
+Interpretación:
+
+- el modelo mejora la accuracy global respecto al baseline;
+- predice muy bien la clase `1` (calidad media);
+- mantiene un rendimiento intermedio en la clase `2`;
+- sigue teniendo problemas importantes con la clase `0`, que no fue detectada en la evaluación final.
+
+## Limitaciones
+
+La principal limitación del proyecto es el **desbalance de clases**.
+
+Aunque la accuracy final es buena, no describe por completo el comportamiento del modelo. La evaluación muestra que el rendimiento está muy concentrado en la clase mayoritaria y que las clases minoritarias siguen siendo difíciles de distinguir.
+
+Por eso, este modelo es útil como baseline sólida, pero no como solución final si el objetivo fuera tratar todas las clases con el mismo nivel de importancia.
+
+## Próximos pasos posibles
+
+Si quisiera extender este proyecto, probaría:
+
+- técnicas de reequilibrado de clases;
+- validación cruzada más sistemática;
+- ajuste de más hiperparámetros;
+- comparación con otros modelos como árbol de decisión, random forest o boosting;
+- análisis de sensibilidad con otras definiciones de la variable objetivo.
+
+## Estructura del proyecto
 
 ```bash
-pip install -r requirements.txt
-```
-
-**Crear una base de datos (si es necesario)**
-
-Crea una nueva base de datos dentro del motor Postgres personalizando y ejecutando el siguiente comando: 
-
-```bash
-$ psql -U postgres -c "DO \$\$ BEGIN 
-    CREATE USER mi_usuario WITH PASSWORD 'mi_contraseña'; 
-    CREATE DATABASE mi_base_de_datos OWNER mi_usuario; 
-END \$\$;"
-```
-Conéctate al motor Postgres para usar tu base de datos, manipular tablas y datos: 
-
-```bash
-$ psql -U mi_usuario -d mi_base_de_datos
-```
-
-¡Una vez que estés dentro de PSQL podrás crear tablas, hacer consultas, insertar, actualizar o eliminar datos y mucho más!
-
-**Variables de entorno**
-
-Crea un archivo .env en el directorio raíz del proyecto para almacenar tus variables de entorno, como tu cadena de conexión a la base de datos:
-
-```makefile
-DATABASE_URL="postgresql://<USUARIO>:<CONTRASEÑA>@<HOST>:<PUERTO>/<NOMBRE_BD>"
-
-#example
-DATABASE_URL="postgresql://mi_usuario:mi_contraseña@localhost:5432/mi_base_de_datos"
-```
-
-## Ejecutando la Aplicación
-
-Para ejecutar la aplicación, ejecuta el script app.py desde la raíz del directorio del proyecto:
-
-```bash
-python src/app.py
-```
-
-## Añadiendo Modelos
-
-Para añadir clases de modelos SQLAlchemy, crea nuevos archivos de script de Python dentro del directorio models/. Estas clases deben ser definidas de acuerdo a tu esquema de base de datos.
-
-Definición del modelo de ejemplo (`models/example_model.py`):
-
-```py
-from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
-
-Base = declarative_base()
-
-class ExampleModel(Base):
-    __tablename__ = 'example_table'
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(unique=True)
-```
-
-## Trabajando con Datos
-
-Puedes colocar tus conjuntos de datos brutos en el directorio data/raw, conjuntos de datos intermedios en data/interim, y los conjuntos de datos procesados listos para el análisis en data/processed.
-
-Para procesar datos, puedes modificar el script app.py para incluir tus pasos de procesamiento de datos, utilizando pandas para la manipulación y análisis de datos.
-
-## Contribuyentes
-
-Esta plantilla fue construida como parte del [Data Science and Machine Learning Bootcamp](https://4geeksacademy.com/us/coding-bootcamps/datascience-machine-learning) de 4Geeks Academy por [Alejandro Sanchez](https://twitter.com/alesanchezr) y muchos otros contribuyentes. Descubre más sobre [los programas BootCamp de 4Geeks Academy](https://4geeksacademy.com/us/programs) aquí.
-
-Otras plantillas y recursos como este se pueden encontrar en la página de GitHub de la escuela.
+.
+├── data/
+│   ├── raw/
+│   ├── interim/
+│   └── processed/
+├── models/
+│   ├── knn_wine_quality.pkl
+│   ├── scaler.pkl
+│   └── feature_columns.pkl
+├── src/
+│   ├── app.py
+│   ├── explore.ipynb
+│   └── utils.py
+├── README.md
+└── requirements.txt
